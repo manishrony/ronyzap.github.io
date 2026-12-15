@@ -99,7 +99,8 @@ if have journalctl; then
   FAULT_RE='PCI SERR|Machine Check Exception|Hardware Error|Xid|NVRM: Xid|mce: \[Hardware Error\]|Out of memory|Killed process'
   # _TRANSPORT=kernel, not -k: -k means this boot only, so after an auto-reboot the Xid that
   # caused it was invisible here (zappa1 2026-11-10 20:00 showed "none" 6 min after one).
-  faults=$(journalctl --since "3 days ago" --no-pager _TRANSPORT=kernel 2>/dev/null | grep -aiE "$FAULT_RE")
+  # timeout + head: a flooded kernel journal (878 MB/hour seen 2026-12-15) made this hang.
+  faults=$(timeout 60 journalctl --since "3 days ago" --no-pager _TRANSPORT=kernel 2>/dev/null | timeout 60 grep -aiE "$FAULT_RE" | head -5000)
   # Xid lines first: the cold-boot NVMe/AER burst (~170 lines) otherwise pushes them out of tail -30.
   xids=$(echo "$faults" | grep -a 'Xid')
   if [ -n "$xids" ]; then

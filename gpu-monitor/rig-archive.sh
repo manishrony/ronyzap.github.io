@@ -38,6 +38,7 @@ ipmitool sensor 2>/dev/null | grep -E 'VDD_|PSU|Power' > "$DIR/bmc-$HOUR.txt" 2>
 
 # Compress this hour's files (skip anything already compressed)
 for f in "$DIR"/kaalia.log* "$DIR"/kernel-"$HOUR".log "$DIR"/memory-"$HOUR".txt "$DIR"/gpu-"$HOUR".csv "$DIR"/bmc-"$HOUR".txt; do
+  case "$f" in *.gz) continue ;; esac   # already compressed by an earlier run
   [ -f "$f" ] && gzip -f "$f" 2>/dev/null
 done
 
