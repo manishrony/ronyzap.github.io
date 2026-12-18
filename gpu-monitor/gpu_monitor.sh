@@ -239,6 +239,13 @@ WORKLOAD_THROTTLE_GRACE_SECS="${WORKLOAD_THROTTLE_GRACE_SECS:-3600}"  # 60 min
 # above. A GPU only actually loses its busy-streak once it's shown no
 # compute process for this many CONSECUTIVE seconds straight.
 WORKLOAD_THROTTLE_IDLE_TOLERANCE_SECS="${WORKLOAD_THROTTLE_IDLE_TOLERANCE_SECS:-300}"  # 5 min
+# Sticky cap: once a GPU has qualified as an offender (busy past the grace
+# period), keep it capped while it stays busy, even if the largest-VRAM process
+# on that GPU briefly classifies as something else. Released only by the idle
+# clock (_gpu_busy_clear_idle). Set WORKLOAD_THROTTLE_STICKY=0 for the old
+# per-poll behaviour. Fixes a flap seen on zappa1 2026-12-18: the cap was
+# applied and cleared every 1-2 min because the top process alternated.
+WORKLOAD_THROTTLE_STICKY="${WORKLOAD_THROTTLE_STICKY:-1}"
 
 # --- Rate-confirmed bypass: don't throttle a mining/cracking rental that's
 # actually paying well (runs every THERMAL_CHECK_INTERVAL) --------------------
@@ -1004,16 +1011,28 @@ _is_workload_offender() {
     done
     return 1
 }
+# True (0) if this GPU already qualified as an offender: its busy streak has run
+# past the grace period. Read-only; does not create or touch the state file.
+_gpu_was_offender() {
+    local f="/var/tmp/gpu_monitor_gpu_busy_since_${1}" since
+    [[ -f "$f" ]] || return 1
+    since=$(cat "$f" 2>/dev/null)
+    [[ "$since" =~ ^[0-9]+$ ]] || return 1
+    (( $(date +%s) - since >= WORKLOAD_THROTTLE_GRACE_SECS ))
+}
 workload_throttle_active() {
     _WORKLOAD_OFFENDER_GPUS=""
     [[ "$WORKLOAD_THROTTLE_WATTS" =~ ^[0-9]+$ ]] && (( WORKLOAD_THROTTLE_WATTS > 0 )) || return 1
     [[ -n "$WORKLOAD_THROTTLE_TYPES" ]] || return 1
     local -A _procs; build_gpu_proc_map _procs
-    local gi cat t age
+    local gi cat t age matched
     for gi in "${!_procs[@]}"; do
         cat=$(classify_workload "${_procs[$gi]}")
+        matched=0
         for t in $WORKLOAD_THROTTLE_TYPES; do
-            [[ "$cat" == "$t" ]] || continue
+            [[ "$cat" == "$t" ]] && matched=1
+        done
+        if (( matched )); then
             # Grace period: a brand-new rental gets WORKLOAD_THROTTLE_GRACE_SECS
             # before this GPU is added to the offender list, even on a named
             # match — see the WORKLOAD_THROTTLE_GRACE_SECS comment block for why
@@ -1023,8 +1042,16 @@ workload_throttle_active() {
             if [[ "$age" =~ ^[0-9]+$ ]] && (( age < WORKLOAD_THROTTLE_GRACE_SECS )); then
                 continue
             fi
-            _WORKLOAD_OFFENDER_GPUS="$_WORKLOAD_OFFENDER_GPUS $gi"
-        done
+        else
+            # No named match right now. Keep an already-qualified GPU capped
+            # while it is still busy (see WORKLOAD_THROTTLE_STICKY). Without
+            # this, a single poll where another process has the most VRAM
+            # lifts the cap, and the next poll re-applies it.
+            if (( ! WORKLOAD_THROTTLE_STICKY )) || ! _gpu_was_offender "$gi"; then
+                continue
+            fi
+        fi
+        _WORKLOAD_OFFENDER_GPUS="$_WORKLOAD_OFFENDER_GPUS $gi"
     done
     _WORKLOAD_OFFENDER_GPUS="${_WORKLOAD_OFFENDER_GPUS# }"
     # Any GPU with no active compute process right now is idle — drop its
