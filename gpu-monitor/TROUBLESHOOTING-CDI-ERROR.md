@@ -218,7 +218,13 @@
    reached 80 C with its fan at 38 % (the lazy-fan card formerly zappa2 GPU 5), so
    `GPU_FAN_FLOOR=("0:70")` was added; the monitor logged `FAN: GPU 0 0% -> 70% (floor)`.
    Reading from now on: a drop on `03:00` = the ZOTAC card (RMA); a drop on `01:00` = slot 1/board.
-   2026-11-11: AIO tubing/radiator checked by the owner, no strain on the card, so tube strain is ruled out. 2026-11-13: all 12V-2x6 plugs checked by the owner (seated, no browning), so the power connector is ruled out too. 2026-11-14 ~16:00: BIOS Settings > Miscellaneous > PCIEX16 and PCIEX8 Slot Link Speed set to Gen4 (Gigabyte AM5; the option is not under AMD CBS > NBIO). After boot both GPUs report `pcie.link.gen.max` 4, width x8; no slot swap, ZOTAC still on `01:00`, MSI on `03:00`. Still to do: the ZOTAC/MSI slot swap, only if the ZOTAC drops again at Gen4.
+   2026-11-11: AIO tubing/radiator checked by the owner, no strain on the card, so tube strain is ruled out. 2026-11-13: all 12V-2x6 plugs checked by the owner (seated, no browning), so the power connector is ruled out too. 2026-11-14 ~16:00: BIOS Settings > Miscellaneous > PCIEX16 and PCIEX8 Slot Link Speed set to Gen4 (Gigabyte AM5; the option is not under AMD CBS > NBIO). After boot both GPUs report `pcie.link.gen.max` 4, width x8; no slot swap, ZOTAC still on `01:00`, MSI on `03:00`. The ZOTAC/MSI slot swap was done 2026-11-24 (see above).
+
+   **2026-12-16 00:23:17: ZOTAC dropped on `03:00`.** Xid 79 + 154 on `0000:03:00`, SysRq watcher reboot. This is the first drop on `03:00` this runbook records since the swap. It was not logged here at the time.
+
+   **2026-12-18 19:21:19: ZOTAC dropped on `03:00` again.** Xid 79 `pid=3213283, name=python` on `0000:03:00`, with Xid 154 on both GPUs. Renter C.66662198 (pytorch, GPU 1, 27 min into its rental) was running. SysRq watcher reboot at 19:21:50, back at 19:22. Reliability fell 0.967 to 0.641 (0.686 at 20:13). The 5 V rail (`VDD_5_RUN`) was not checked at the time.
+
+   **Verdict: the fault follows the card, not the slot.** Two drops on `03:00` after the swap, and all earlier drops on `01:00` were with this card in slot 1. Per the rule above, RMA the ZOTAC. Post-reboot GPU 1 rentals ended in 7m27s and 1m15s. Keep GPU 1 out of rotation until the card is replaced.
 
    **Again 2026-11-10 21:06:43, 65 min after that reboot:** the ZOTAC on `01:00` went into a
    `NV_ERR_GPU_IN_FULLCHIP_RESET` storm (`nvidia-smi`: "Unable to determine the device handle
