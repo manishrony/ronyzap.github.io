@@ -779,7 +779,7 @@ async function fetchRig(idx) {
   const base = (!rig.url || isPeer) ? window.location.origin : rig.url;
   const path = isPeer ? "/api/" + rig.url : "/api/data";
   try {
-    const r = await fetch(base + path + "?" + Date.now(), { signal: AbortSignal.timeout(8000) });
+    const r = await fetch(base + path + "?" + Date.now(), { signal: AbortSignal.timeout(30000) });
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
     // Peer proxy errors return HTTP 200 with {error:...} — treat as offline
