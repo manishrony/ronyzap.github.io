@@ -125,6 +125,7 @@ host, and this is a profile bug, not a reason to remove confinement.
 |---|---|---|
 | 2026-09-16 | zappa3 | First occurrence; fixed by `systemctl restart docker`. |
 | 2026-11-21 | zappa3 | Second occurrence, mid-uptime (day 17, no reboot). First denial in `dmesg` at 02:27, as a rental ended; 10 denials and 2 `unable to signal init` errors by 16:00. No apparmor/docker/containerd/runc package change in `dpkg.log`, so the trigger is not an update. A rented container kept running unaffected; only stops failed. A background loop waited for `gpu_occupancy` to go vacant and restarted Docker at 18:48; `docker stop` test exit 0, denial count 0. |
+| 2026-12-24 | zappa3 | Third occurrence. Rentals ended early at 10:49 (2h58m), 11:02 (51s) and 13:41 (2h01m) UTC. Monitor sent a 🚨 Container Runtime Fault alert at 11:37 UTC (6 AppArmor signal denials, 3 shim signal errors, 2 fatal healthchecks). Denials logged around 11:50 and 15:43 UTC; the 15:43 one matches the renter that ended about 15:42. Rig confirmed vacant ("freed → 0/1" at 15:46 UTC). Restarted Docker after that: `systemctl is-active` = active, `docker stop` test exit 0, denial count 0. Reboot survival not yet tested. |
 
 If it keeps recurring mid-uptime, record the first-denial time from
 `journalctl -k` and any `profile_replace ... docker-default` line before it.
